@@ -1,0 +1,11 @@
+node_modules
+dist
+*.log
+.DS_Store
+__pycache__
+.pytest_cache
+apps/web/node_modules
+apps/api/node_modules
+packages/shared/node_modules
+data/jobs/*
+!data/jobs/.gitkeep

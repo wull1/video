@@ -1,0 +1,31 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color-scheme: light dark;
+}
+
+@layer base {
+  * {
+    @apply border-slate-200 dark:border-zinc-800;
+  }
+
+  body {
+    @apply min-h-screen bg-gradient-to-b from-slate-50 to-white text-slate-900 antialiased dark:from-zinc-950 dark:to-zinc-900 dark:text-slate-100;
+  }
+
+  #root {
+    @apply min-h-screen;
+  }
+}
+
+@layer utilities {
+  .glass {
+    @apply border border-white/60 bg-white/75 shadow-xl shadow-slate-300/30 backdrop-blur-xl dark:border-zinc-700/80 dark:bg-zinc-900/70 dark:shadow-black/20;
+  }
+
+  .soft-ring {
+    @apply focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/80 focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-zinc-950;
+  }
+}
