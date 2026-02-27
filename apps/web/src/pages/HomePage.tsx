@@ -2,6 +2,15 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { createDefaultSettings } from "@amcs/shared";
 import { createJob } from "../lib/api";
+import { Card } from "../components/ui/Card";
+import { Dropzone } from "../components/ui/Dropzone";
+import { Select } from "../components/ui/Select";
+import { Toggle } from "../components/ui/Toggle";
+import { Slider } from "../components/ui/Slider";
+import { Checkbox } from "../components/ui/Checkbox";
+import { Button } from "../components/ui/Button";
+import { Toast } from "../components/ui/Toast";
+import { useToasts } from "../hooks/useToasts";
 
 export function HomePage() {
   const navigate = useNavigate();
@@ -11,6 +20,7 @@ export function HomePage() {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [settings, setSettings] = useState(createDefaultSettings());
+  const { toasts, pushToast, removeToast } = useToasts();
 
   const start = async () => {
     setError(null);
@@ -25,65 +35,126 @@ export function HomePage() {
       form.append("consent", String(consent));
       form.append("settings", JSON.stringify(settings));
       const { id } = await createJob(form);
+      pushToast({ type: "success", title: "Job started", message: "Redirecting to job details..." });
       navigate(`/jobs/${id}`);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Failed to start job");
+      const message = e instanceof Error ? e.message : "Failed to start job";
+      setError(message);
+      pushToast({ type: "error", title: "Unable to start job", message });
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <main className="mx-auto max-w-4xl space-y-6 p-8">
-      <h1 className="text-3xl font-bold">Avatar Motion Control Studio</h1>
-      <p className="text-sm text-slate-300">Upload a synthetic avatar and reference video to produce local avatar animation output.</p>
-      <div className="grid gap-4 md:grid-cols-2">
-        <div className="rounded-lg border border-slate-700 p-4">
-          <h2 className="mb-2 font-semibold">VRM Upload</h2>
-          <input className="w-full" type="file" accept=".vrm,.fbx,.glb" onChange={(e) => setAvatar(e.target.files?.[0] ?? null)} />
-          <p className="mt-2 text-xs text-slate-400">Portrait images are blocked for safety.</p>
-        </div>
-        <div className="rounded-lg border border-slate-700 p-4">
-          <h2 className="mb-2 font-semibold">Video Upload</h2>
-          <input className="w-full" type="file" accept=".mp4" onChange={(e) => setVideo(e.target.files?.[0] ?? null)} />
-        </div>
+    <main className="space-y-6">
+      <section className="space-y-2">
+        <h2 className="text-3xl font-bold tracking-tight md:text-4xl">Create a new animation job</h2>
+        <p className="max-w-3xl text-sm text-slate-600 dark:text-slate-300">
+          Upload a rigged synthetic avatar and an MP4 reference clip. The system extracts pose, retargets motion, and renders a watermarked output locally.
+        </p>
+      </section>
+
+      <div className="grid gap-5 lg:grid-cols-2">
+        <Card>
+          <Dropzone
+            id="avatar-upload"
+            title="Avatar upload"
+            accept=".vrm,.fbx,.glb"
+            file={avatar}
+            onFileChange={setAvatar}
+            hint="Accepted: .vrm (default), .fbx, .glb. Portrait images are blocked for safety."
+          />
+        </Card>
+        <Card>
+          <Dropzone
+            id="video-upload"
+            title="Reference video"
+            accept=".mp4"
+            file={video}
+            onFileChange={setVideo}
+            hint="Accepted: .mp4 only. Use short clips for faster turnaround."
+          />
+        </Card>
       </div>
 
-      <div className="rounded-lg border border-slate-700 p-4 space-y-3">
-        <h2 className="font-semibold">Settings</h2>
-        <div className="grid gap-3 md:grid-cols-2">
-          <label className="flex flex-col text-sm">FPS
-            <select className="mt-1 rounded bg-slate-900 p-2" value={settings.fps} onChange={(e) => setSettings((s) => ({ ...s, fps: Number(e.target.value) as 24 | 30 }))}>
-              <option value={24}>24</option>
-              <option value={30}>30</option>
-            </select>
+      <Card className="space-y-4">
+        <h3 className="text-lg font-semibold">Render settings</h3>
+        <div className="grid gap-4 md:grid-cols-2">
+          <label className="space-y-1 text-sm">
+            <span className="font-medium">FPS</span>
+            <Select
+              aria-label="frames per second"
+              value={settings.fps}
+              onChange={(e) => setSettings((s) => ({ ...s, fps: Number(e.target.value) as 24 | 30 }))}
+            >
+              <option value={24}>24 FPS</option>
+              <option value={30}>30 FPS</option>
+            </Select>
           </label>
-          <label className="flex flex-col text-sm">Resolution
-            <select className="mt-1 rounded bg-slate-900 p-2" value={settings.resolution} onChange={(e) => setSettings((s) => ({ ...s, resolution: e.target.value as "720p" | "1080p" }))}>
-              <option value="720p">720p</option>
-              <option value="1080p">1080p</option>
-            </select>
+          <label className="space-y-1 text-sm">
+            <span className="font-medium">Resolution</span>
+            <Select
+              aria-label="output resolution"
+              value={settings.resolution}
+              onChange={(e) => setSettings((s) => ({ ...s, resolution: e.target.value as "720p" | "1080p" }))}
+            >
+              <option value="720p">1280 × 720</option>
+              <option value="1080p">1920 × 1080</option>
+            </Select>
           </label>
-          <label className="flex items-center gap-2 text-sm mt-2">
-            <input type="checkbox" checked={settings.smoothing} onChange={(e) => setSettings((s) => ({ ...s, smoothing: e.target.checked }))} />
-            Smoothing (EMA)
-          </label>
-          <label className="flex flex-col text-sm">Camera Distance: {settings.cameraDistance.toFixed(1)}
-            <input type="range" min={1} max={8} step={0.1} value={settings.cameraDistance} onChange={(e) => setSettings((s) => ({ ...s, cameraDistance: Number(e.target.value) }))} />
+          <Toggle
+            id="smoothing-toggle"
+            label="EMA smoothing"
+            checked={settings.smoothing}
+            onChange={(checked) => setSettings((s) => ({ ...s, smoothing: checked }))}
+          />
+          <label className="space-y-2 text-sm">
+            <span className="flex items-center justify-between font-medium">
+              Camera distance
+              <span className="rounded-md bg-slate-100 px-2 py-0.5 text-xs dark:bg-zinc-800">{settings.cameraDistance.toFixed(1)}</span>
+            </span>
+            <Slider
+              min={1}
+              max={8}
+              step={0.1}
+              value={settings.cameraDistance}
+              onChange={(e) => setSettings((s) => ({ ...s, cameraDistance: Number(e.target.value) }))}
+            />
           </label>
         </div>
+      </Card>
+
+      <Card className="space-y-4">
+        <label htmlFor="consent" className="flex items-start gap-3 text-sm">
+          <Checkbox id="consent" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
+          <span>
+            I own the rights to this avatar and the reference video.
+            <span className="mt-1 block text-xs text-slate-500 dark:text-slate-400">
+              This tool only supports synthetic avatar animation and always watermarks outputs.
+            </span>
+          </span>
+        </label>
+
+        {error ? (
+          <div className="rounded-xl border border-red-300 bg-red-50 p-3 text-sm text-red-700 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300">
+            {error}
+          </div>
+        ) : null}
+
+        <div className="flex items-center gap-3">
+          <Button disabled={loading} onClick={start} aria-busy={loading}>
+            {loading ? "Starting..." : "Start job"}
+          </Button>
+          <p className="text-xs text-slate-500 dark:text-slate-400">Output includes watermark: Synthetic avatar animation</p>
+        </div>
+      </Card>
+
+      <div className="fixed right-4 top-20 z-50 flex w-full max-w-sm flex-col gap-3">
+        {toasts.map((toast) => (
+          <Toast key={toast.id} toast={toast} onClose={removeToast} />
+        ))}
       </div>
-
-      <label className="flex items-center gap-2 rounded border border-slate-700 p-3 text-sm">
-        <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
-        I own the rights to this avatar and the reference video.
-      </label>
-
-      {error && <p className="rounded bg-red-900/40 p-2 text-sm text-red-200">{error}</p>}
-
-      <button disabled={loading} onClick={start} className="rounded bg-cyan-500 px-5 py-2 font-semibold text-slate-950 disabled:opacity-50">
-        {loading ? "Starting..." : "Start"}
-      </button>
     </main>
   );
 }
